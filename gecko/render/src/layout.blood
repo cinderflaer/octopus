@@ -8327,15 +8327,18 @@ priv fn layout_out_of_flow(
             oy = ref_y + ref_h - ost.pos_bottom
         }
         let is_shrink_to_fit = !(ost.has_width || ost.has_width_pct || ost.has_width_calc || (has_both_x && !ost.margin_auto_x))
-        let oof_outer_w = if (!is_shrink_to_fit) {
+        // CSS 2.1 §10.2 / §10.3.7 / §10.4: percentage `max-width`/`min-width`, `calc(100% - ...)`,
+        // margins, and paddings on an out-of-flow box resolve against its containing block width
+        // `ref_w`, not its shrink-to-fit border-box width `est_w`. Pass `est_w` as the resolved
+        // outer width so horizontal margins are not double-subtracted while `avail_w` stays `ref_w`.
+        let oof_outer_w = if (!is_shrink_to_fit || est_w > 0) {
             est_w
         } else {
             -1
         }
-        // CSS 2.1 §10.3.7: `estimate_intrinsic_width` returns border-box width (excluding margins).
-        // Pass `est_w + margin.left + margin.right` as `avail_w` so `compute_box_width_vp` does not
-        // double-subtract horizontal margins and prematurely wrap shrink-to-fit content.
-        let oof_avail_w = if (is_shrink_to_fit) {
+        let oof_avail_w = if (is_shrink_to_fit && ref_w > 0) {
+            ref_w
+        } else if (is_shrink_to_fit) {
             est_w + ost.margin.left + ost.margin.right
         } else {
             est_w

@@ -5502,11 +5502,22 @@ priv fn apply_decl(mut st: ComputedStyle, prop: str, val: str) {
                 st.margin_left_vw_bp = 0
                 st.margin_left_auto = true
             } else if (is_css_math_fn(v)) {
-                st.margin_left_calc = ascii_lower_str(v)
-                st.margin_left_pct_bp = 0
-                st.margin_left_vw_bp = 0
-                st.margin.left = 0
-                st.margin_left_auto = false
+                let lv = ascii_lower_str(v)
+                if (!lv.contains("%")) {
+                    if (eval_calc_with_env_px(lv, calc_env_from_style(st, 0)) is .Some(ml_px)) {
+                        st.margin_left_calc = ""
+                        st.margin_left_pct_bp = 0
+                        st.margin_left_vw_bp = 0
+                        st.margin.left = ml_px
+                        st.margin_left_auto = false
+                    }
+                } else {
+                    st.margin_left_calc = move lv
+                    st.margin_left_pct_bp = 0
+                    st.margin_left_vw_bp = 0
+                    st.margin.left = 0
+                    st.margin_left_auto = false
+                }
             } else if (contains_ascii_ci(v, "cq")) {
                 let (cq_bp, cq_kind) = parse_cq_bp_kind(v)
                 if (cq_bp > 0 && cq_kind > 0u8) {
@@ -5549,11 +5560,22 @@ priv fn apply_decl(mut st: ComputedStyle, prop: str, val: str) {
                 st.margin_right_vw_bp = 0
                 st.margin_right_auto = true
             } else if (is_css_math_fn(v)) {
-                st.margin_right_calc = ascii_lower_str(v)
-                st.margin_right_pct_bp = 0
-                st.margin_right_vw_bp = 0
-                st.margin.right = 0
-                st.margin_right_auto = false
+                let lv = ascii_lower_str(v)
+                if (!lv.contains("%")) {
+                    if (eval_calc_with_env_px(lv, calc_env_from_style(st, 0)) is .Some(mr_px)) {
+                        st.margin_right_calc = ""
+                        st.margin_right_pct_bp = 0
+                        st.margin_right_vw_bp = 0
+                        st.margin.right = mr_px
+                        st.margin_right_auto = false
+                    }
+                } else {
+                    st.margin_right_calc = move lv
+                    st.margin_right_pct_bp = 0
+                    st.margin_right_vw_bp = 0
+                    st.margin.right = 0
+                    st.margin_right_auto = false
+                }
             } else if (contains_ascii_ci(v, "cq")) {
                 let (cq_bp, cq_kind) = parse_cq_bp_kind(v)
                 if (cq_bp > 0 && cq_kind > 0u8) {
@@ -6776,9 +6798,19 @@ priv fn apply_decl(mut st: ComputedStyle, prop: str, val: str) {
                 }
             } else if (is_css_math_fn(v)) {
                 st.cq_pl_bp = 0; st.cq_pl_kind = 0u8
-                st.padding_left_calc = ascii_lower_str(v)
-                st.padding.left = 0
-                st.padding_left_f = 0.0
+                let lv = ascii_lower_str(v)
+                if (!lv.contains("%")) {
+                    if (eval_calc_with_env_f64(lv, calc_env_from_style(st, 0)) is .Some(pl_f)) {
+                        st.padding_left_calc = ""
+                        st.padding_left_f = if (pl_f > 0.0) { pl_f } else { 0.0 }
+                        let pl_i = round_f64_i64(st.padding_left_f)
+                        st.padding.left = if (pl_i > 0) { pl_i } else { 0 }
+                    }
+                } else {
+                    st.padding_left_calc = move lv
+                    st.padding.left = 0
+                    st.padding_left_f = 0.0
+                }
             } else if (!v.starts_with("-")) {
                 st.cq_pl_bp = 0; st.cq_pl_kind = 0u8
                 st.padding_left_calc = ""
@@ -6810,9 +6842,19 @@ priv fn apply_decl(mut st: ComputedStyle, prop: str, val: str) {
                 }
             } else if (is_css_math_fn(v)) {
                 st.cq_pr_bp = 0; st.cq_pr_kind = 0u8
-                st.padding_right_calc = ascii_lower_str(v)
-                st.padding.right = 0
-                st.padding_right_f = 0.0
+                let lv = ascii_lower_str(v)
+                if (!lv.contains("%")) {
+                    if (eval_calc_with_env_f64(lv, calc_env_from_style(st, 0)) is .Some(pr_f)) {
+                        st.padding_right_calc = ""
+                        st.padding_right_f = if (pr_f > 0.0) { pr_f } else { 0.0 }
+                        let pr_i = round_f64_i64(st.padding_right_f)
+                        st.padding.right = if (pr_i > 0) { pr_i } else { 0 }
+                    }
+                } else {
+                    st.padding_right_calc = move lv
+                    st.padding.right = 0
+                    st.padding_right_f = 0.0
+                }
             } else if (!v.starts_with("-")) {
                 st.cq_pr_bp = 0; st.cq_pr_kind = 0u8
                 st.padding_right_calc = ""
@@ -9392,10 +9434,22 @@ priv fn finalize_border_style_masks(mut st: ComputedStyle, none_mask: u8, vis_ma
 }
 
 pub fn apply_flat_declarations(mut st: ComputedStyle, decls: [fireblood_gecko_css.FlatStyleDecl]) {
+    let has_font = false
     let has_fs = false
     let has_dir = false
     let has_gtc = false
     let has_lst = false
+    for i in 0..decls.len() {
+        let dp = decls[i].prop
+        if (dp == "font") {
+            apply_decl(mut st, dp, decls[i].value)
+            has_font = true
+        } else if (dp == "grid-template-columns") {
+            has_gtc = true
+        } else if (dp == "list-style-type") {
+            has_lst = true
+        }
+    }
     for i in 0..decls.len() {
         let dp = decls[i].prop
         if (is_prop_font_size(dp)) {
@@ -9404,10 +9458,6 @@ pub fn apply_flat_declarations(mut st: ComputedStyle, decls: [fireblood_gecko_cs
         } else if (dp == "direction") {
             apply_decl(mut st, dp, decls[i].value)
             has_dir = true
-        } else if (dp == "grid-template-columns") {
-            has_gtc = true
-        } else if (dp == "list-style-type") {
-            has_lst = true
         }
     }
     let none_mask: u8 = 0u8
@@ -9419,7 +9469,7 @@ pub fn apply_flat_declarations(mut st: ComputedStyle, decls: [fireblood_gecko_cs
         if ((dp == "grid-template" && has_gtc) || (dp == "list-style" && has_lst)) {
             continue
         }
-        if ((!has_fs || !is_prop_font_size(dp)) && (!has_dir || dp != "direction")) {
+        if ((!has_font || dp != "font") && (!has_fs || !is_prop_font_size(dp)) && (!has_dir || dp != "direction")) {
             track_border_style_decl_dir(dp, decls[i].value, st.dir_rtl, mut none_mask, mut vis_mask, mut side_col_mask, mut sh_col_set)
             apply_decl(mut st, dp, decls[i].value)
         }
@@ -9560,12 +9610,26 @@ priv fn finalize_bg_clip_text(mut st: ComputedStyle) {
 }
 
 pub fn apply_external_declarations(mut st: ComputedStyle, decls: [ExternalDecl]) {
-    // CSS Values L4 §6.1: resolve `font-size` before all other properties so `em` lengths
-    // (e.g. `width: 15em` with overridden `font-size: inherit`) use the final computed font size.
+    // CSS Fonts L4 §3.1: apply `font` shorthand before `font-size` and all other longhands so
+    // cascade-resolved winning longhands expanded by `gecko/css/src/bridge.blood` always win.
+    let has_font = false
     let has_fs = false
     let has_dir = false
     let has_gtc = false
     let has_lst = false
+    for i in 0..decls.len() {
+        let dp = decls[i].prop
+        if (dp == "font") {
+            apply_decl(mut st, dp, decls[i].value)
+            has_font = true
+        } else if (dp == "grid-template-columns") {
+            has_gtc = true
+        } else if (dp == "list-style-type") {
+            has_lst = true
+        }
+    }
+    // CSS Values L4 §6.1: resolve `font-size` before all other properties so `em` lengths
+    // (e.g. `width: 15em` with overridden `font-size: inherit`) use the final computed font size.
     for i in 0..decls.len() {
         let dp = decls[i].prop
         if (is_prop_font_size(dp)) {
@@ -9574,10 +9638,6 @@ pub fn apply_external_declarations(mut st: ComputedStyle, decls: [ExternalDecl])
         } else if (dp == "direction") {
             apply_decl(mut st, dp, decls[i].value)
             has_dir = true
-        } else if (dp == "grid-template-columns") {
-            has_gtc = true
-        } else if (dp == "list-style-type") {
-            has_lst = true
         }
     }
     // CSS Backgrounds & Borders L3 §3.1: `border-*-style: none | hidden` zeros the
@@ -9591,7 +9651,7 @@ pub fn apply_external_declarations(mut st: ComputedStyle, decls: [ExternalDecl])
         if ((dp == "grid-template" && has_gtc) || (dp == "list-style" && has_lst)) {
             continue
         }
-        if ((!has_fs || !is_prop_font_size(dp)) && (!has_dir || dp != "direction")) {
+        if ((!has_font || dp != "font") && (!has_fs || !is_prop_font_size(dp)) && (!has_dir || dp != "direction")) {
             track_border_style_decl_dir(dp, decls[i].value, st.dir_rtl, mut none_mask, mut vis_mask, mut side_col_mask, mut sh_col_set)
             apply_decl(mut st, dp, decls[i].value)
         }

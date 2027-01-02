@@ -1,0 +1,78 @@
+namespace fireblood_gecko_render
+
+priv fn w305_find_box_bg(tree: LayoutTree, r: u8, g: u8, b: u8) -> Option<u64> {
+    for i in 0u64..tree.boxes.len() {
+        let bg = tree.boxes[i].style.bg
+        if (bg.a == 255u8 && bg.r == r && bg.g == g && bg.b == b) {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+test "w305 Blocker 1 regressions: font shorthand order, pct-free math padding/margin, shrink-to-fit OOF max-width calc" {
+    // 1. Both apply_external_declarations and apply_flat_declarations apply `font` shorthand
+    //    before `font-size` and winning longhands so cascade-resolved winners are never clobbered.
+    let ext_decls: Vec<ExternalDecl> = [
+        ExternalDecl { prop: "font-size", value: "200%" },
+        ExternalDecl { prop: "font-weight", value: "700" },
+        ExternalDecl { prop: "line-height", value: "1.5" },
+        ExternalDecl { prop: "font", value: "16px sans-serif" },
+    ]
+    let st_ext = default_root_style()
+    apply_external_declarations(mut st_ext, ext_decls)
+    assert(st_ext.font_size == 32)
+    assert(st_ext.font_weight == 700 && st_ext.font_bold)
+    assert(st_ext.has_line_height && st_ext.line_height_mult >= 1.49 && st_ext.line_height_mult <= 1.51)
+
+    let flat_decls: Vec<fireblood_gecko_css.FlatStyleDecl> = [
+        fireblood_gecko_css.FlatStyleDecl { prop: "font-size", value: "200%" },
+        fireblood_gecko_css.FlatStyleDecl { prop: "font-weight", value: "700" },
+        fireblood_gecko_css.FlatStyleDecl { prop: "line-height", value: "1.5" },
+        fireblood_gecko_css.FlatStyleDecl { prop: "font", value: "16px sans-serif" },
+    ]
+    let st_flat = default_root_style()
+    apply_flat_declarations(mut st_flat, flat_decls)
+    assert(st_flat.font_size == 32)
+    assert(st_flat.font_weight == 700 && st_flat.font_bold)
+    assert(st_flat.has_line_height && st_flat.line_height_mult >= 1.49 && st_flat.line_height_mult <= 1.51)
+
+    // 2. Percentage-free calc() padding/margin evaluate immediately in apply_decl.
+    let st_calc = default_root_style()
+    apply_decl(mut st_calc, "font-size", "16px")
+    apply_decl(mut st_calc, "padding-left", "calc(1em + 26px)")
+    apply_decl(mut st_calc, "padding-right", "calc(1em + 10px)")
+    apply_decl(mut st_calc, "margin-left", "calc(1em + 8px)")
+    apply_decl(mut st_calc, "margin-right", "calc(1em + 4px)")
+    assert(st_calc.padding.left == 42 && st_calc.padding_left_calc.is_empty())
+    assert(st_calc.padding.right == 26 && st_calc.padding_right_calc.is_empty())
+    assert(st_calc.margin.left == 24 && st_calc.margin_left_calc.is_empty())
+    assert(st_calc.margin.right == 20 && st_calc.margin_right_calc.is_empty())
+
+    // 3. Shrink-to-fit position:fixed with max-width: calc(100% - 28px) resolves 100% against
+    //    the containing block width (ref_w = 800), NOT the box's shrink-to-fit width (200).
+    let html = """
+        <!doctype html>
+        <html><head><style>
+            body { margin: 0; padding: 0; background: #ffffff; }
+            .bar {
+                position: fixed;
+                bottom: 10px;
+                left: 50%;
+                transform: translateX(-50%);
+                max-width: calc(100% - 28px);
+                display: flex;
+                background: #112233;
+            }
+            .item { width: 200px; height: 20px; background: #445566; }
+        </style></head><body>
+            <div class="bar"><div class="item"></div></div>
+        </body></html>
+    """
+    let doc = fireblood_gecko_html5.parse_html(html)
+    let ext = build_external_styles_from_css(doc, 800u32, 400u32, false)
+    let fonts = no_fonts()
+    let tree = layout_document_full_mode(doc, fonts, ext, 800, 400, false)
+    let .Some(bar) = w305_find_box_bg(tree, 0x11u8, 0x22u8, 0x33u8) else { assert(false); return }
+    assert(tree.boxes[bar].w == 200)
+}
