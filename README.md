@@ -6,7 +6,7 @@
   <a href="/flake.nix"><img src="https://img.shields.io/badge/Pure%20Blood-v0.0.30-e51e3b?style=flat-square" alt="Pure Blood v0.0.30"></a>
   <!-- BLOOD-STATS:START -->
   <a href="/workspace.blood"><img src="https://img.shields.io/badge/Blood-93.4%25-e51e3b?style=flat-square" alt="Pure Blood 93.4%"></a>
-  <a href="/workspace.blood"><img src="https://img.shields.io/badge/Blood%20LOC-735,731-b8142c?style=flat-square" alt="735,731 lines of Pure Blood"></a>
+  <a href="/workspace.blood"><img src="https://img.shields.io/badge/Blood%20LOC-735,794-b8142c?style=flat-square" alt="735,794 lines of Pure Blood"></a>
   <!-- BLOOD-STATS:END -->
   <a href="/LICENSE"><img src="https://img.shields.io/badge/License-MIT-3a7ca5?style=flat-square" alt="MIT License"></a>
   <a href="#build-from-source"><img src="https://img.shields.io/badge/Build-Zero%20Python%20%C2%B7%20Zero%20Shell-2f855a?style=flat-square" alt="Zero Python Zero Shell"></a>
